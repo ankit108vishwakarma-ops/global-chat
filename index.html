@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Global Chat</title>
+</head>
+<body>
+  <h1>🌍 Global Chat (50 people max per group)</h1>
+
+  <p>Username: <input id="username" placeholder="Enter username"></p>
+
+  <div id="chat" style="border:1px solid black; height:200px; overflow:auto; padding:5px;"></div>
+
+  <input id="msg" placeholder="Type message">
+  <button onclick="sendMessage()">Send</button>
+  <button onclick="changeGroup()">🔄 Change Group</button>
+
+  <p id="status" style="color:red;"></p>
+
+  <script>
+    async function loadMessages() {
+      let username = document.getElementById("username").value;
+      if (!username) return;
+
+      let res = await fetch("/chat?username=" + encodeURIComponent(username));
+      let msgs = await res.json();
+      document.getElementById("chat").innerHTML = msgs
+        .map(m => "<p><b>" + m.user + ":</b> " + m.msg + "</p>")
+        .join("");
+      let chatBox = document.getElementById("chat");
+      chatBox.scrollTop = chatBox.scrollHeight; // auto-scroll to latest
+    }
+
+    async function sendMessage() {
+      let username = document.getElementById("username").value;
+      let text = document.getElementById("msg").value;
+
+      if (!username || !text) {
+        document.getElementById("status").innerText = "Username and message required!";
+        return;
+      }
+
+      let res = await fetch("/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username, text })
+      });
+
+      if (res.status === 429) {
+        document.getElementById("status").innerText = "⏳ Wait 10 seconds before sending again!";
+      } else {
+        document.getElementById("status").innerText = "";
+        document.getElementById("msg").value = "";
+      }
+
+      loadMessages();
+    }
+
+    async function changeGroup() {
+      let username = document.getElementById("username").value;
+      if (!username) {
+        document.getElementById("status").innerText = "Enter username first!";
+        return;
+      }
+
+      let res = await fetch("/change-group", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username })
+      });
+
+      let result = await res.json();
+      if (result.success) {
+        document.getElementById("status").innerText = "🔄 You joined a new group!";
+        loadMessages();
+      }
+    }
+
+    setInterval(loadMessages, 1000); // refresh every second
+  </script>
+</body>
+</html>
